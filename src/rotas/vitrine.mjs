@@ -3,7 +3,12 @@ import { formatarData, formatarDinheiro } from '../formatos.mjs';
 import { html } from '../html.mjs';
 import { naoEncontrada, pagina, rota } from '../http.mjs';
 
-const vagas = (n) => (n === 1 ? '1 vaga disponível' : `${n} vagas disponíveis`);
+const ESGOTADO = 'Ingressos esgotados';
+
+function vagas(n) {
+  if (n <= 0) return ESGOTADO;
+  return n === 1 ? '1 vaga disponível' : `${n} vagas disponíveis`;
+}
 
 const dados = (evento) => html`
   <p>${formatarData(evento.inicio)}<br>${evento.local}</p>
@@ -22,8 +27,20 @@ function vitrine(ctx) {
   return pagina(ctx, 'Eventos', corpo);
 }
 
-export function paginaDoEvento(ctx, evento) {
-  return pagina(ctx, evento.nome, dados(evento));
+function compra(ctx, evento) {
+  if (evento.vagas_disponiveis <= 0) return null;
+  if (!ctx.conta) return html`<p><a href="/entrar?voltar=/eventos/${evento.id}">Entre na sua conta para comprar</a></p>`;
+  if (ctx.conta.papel !== 'participante') return html`<p class="suave">Só participantes compram ingressos.</p>`;
+  return html`<form method="post" action="/eventos/${evento.id}/comprar">
+    <label>Número do cartão (16 dígitos)
+      <input name="cartao" inputmode="numeric" autocomplete="cc-number" required></label>
+    <button>Comprar 1 ingresso</button>
+  </form>`;
+}
+
+export function paginaDoEvento(ctx, evento, { erro, status = 200 } = {}) {
+  const corpo = html`${erro && html`<p class="erro" role="alert">${erro}</p>`} ${dados(evento)} ${compra(ctx, evento)}`;
+  return pagina(ctx, evento.nome, corpo, { status });
 }
 
 export const rotasDaVitrine = [

@@ -12,7 +12,11 @@ export const cookieDeSessao = (token) =>
   `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? 7 * 24 * 60 * 60 : 0}`;
 
 function exigirPapel(ctx, papel, mensagem) {
-  if (!ctx.conta) throw new Interrupcao(redirecionar(`/entrar?voltar=${encodeURIComponent(ctx.url.pathname)}`));
+  if (!ctx.conta) {
+    // Só dá para voltar a uma página; repetir um POST depois do login, não.
+    const volta = ctx.req.method === 'GET' ? `?voltar=${encodeURIComponent(ctx.url.pathname)}` : '';
+    throw new Interrupcao(redirecionar(`/entrar${volta}`));
+  }
   if (ctx.conta.papel !== papel) {
     throw new Interrupcao(pagina(ctx, 'Acesso negado', html`<p>${mensagem}</p>`, { status: 403 }));
   }
