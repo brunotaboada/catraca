@@ -2,10 +2,14 @@ import { exigirOrganizador, tokenDaRequisicao } from './acesso.mjs';
 import { contaDaSessao } from './contas.mjs';
 import { criarServidor, encontrarRota, json, naoEncontrada, origemPermitida, pagina, rota } from './http.mjs';
 import { rotasDeContas } from './rotas/contas.mjs';
+import { rotasDeGestao } from './rotas/gestao.mjs';
+import { rotasDaVitrine } from './rotas/vitrine.mjs';
 
 const rotas = [
   rota('GET', '/saude', () => json(200, { ok: true })),
   ...rotasDeContas,
+  ...rotasDaVitrine,
+  ...rotasDeGestao,
 ];
 
 export function criarApp({ db, config }) {

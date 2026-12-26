@@ -87,3 +87,36 @@ export async function subirProduto(t, { escala = 0.02, env = {} } = {}) {
   });
   return produto;
 }
+
+/** Valor de `datetime-local` a tantos dias de agora, no horário de Brasília. */
+export const emDias = (dias) => new Date(Date.now() + dias * 86_400_000 - 3 * 3_600_000).toISOString().slice(0, 16);
+
+export const EVENTO = { nome: 'Jazz no Porão', inicio: emDias(30), local: 'Porão', lotacao: '10', preco: '100,00' };
+
+/** Cria um evento pela interface e devolve o id. Nasce publicado, a menos que se peça rascunho. */
+export async function criarEvento(organizador, dados = {}, { rascunho = false } = {}) {
+  const { status, destino, texto } = await organizador.postar('/organizador/eventos', { ...EVENTO, ...dados });
+  if (status !== 303) throw new Error(`evento recusado: ${texto.match(/class="erro"[^>]*>(.*?)</)?.[1]}`);
+  if (!rascunho) await organizador.postar(`${destino}/publicar`);
+  return destino.split('/').at(-1);
+}
+
+let sequencia = 0;
+
+/** Põe um ingresso direto no banco, para os testes que não dependem da compra. */
+export function inserirIngresso(db, eventoId, status, { preco = 10000, checkin = null } = {}) {
+  const id = `tkt_teste${++sequencia}`;
+  const codigo = `TST${String(sequencia).padStart(5, '2')}`;
+  db.prepare(
+    `INSERT INTO ingressos (id, evento_id, codigo, canal, email, preco_centavos, status, criado_em, checkin_em)
+     VALUES (?, ?, ?, 'api', 'teste@example.com', ?, ?, ?, ?)`,
+  ).run(id, eventoId, codigo, preco, status, Date.now(), checkin);
+  return { id, codigo };
+}
+
+/** O texto visível de um HTML, para conferir mensagens e números. */
+export const textoVisivel = (pagina) =>
+  pagina
+    .replace(/<style>.*?<\/style>/s, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
