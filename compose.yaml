@@ -1,0 +1,31 @@
+name: catraca
+
+services:
+  app:
+    build:
+      context: .
+      target: app
+    init: true
+    environment:
+      CATRACA_BANCO: /dados/catraca.db
+      CATRACA_PORTA: "4100"
+      CATRACA_CHAVE_PARCEIRO: ${CATRACA_CHAVE_PARCEIRO:-parceiro-dev-7f3a9c}
+      GATEWAY_ESCALA: ${GATEWAY_ESCALA:-1}
+    ports:
+      - "127.0.0.1:${CATRACA_PORTA_LOCAL:-4100}:4100"
+    volumes:
+      - dados:/dados
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/saude').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  gates:
+    profiles: [gates]
+    build:
+      context: .
+      target: gates
+
+volumes:
+  dados:

@@ -1,0 +1,12 @@
+{
+  "name": "catraca",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Venda de ingressos para eventos pequenos",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node src/servidor.mjs",
+    "gates": "node scripts/gates.mjs"
+  }
+}
