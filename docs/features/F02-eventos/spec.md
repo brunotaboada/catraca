@@ -18,4 +18,5 @@
 - `eventosAVenda(db)` e `eventoAVenda(db, id)`: só publicados, com `vagas_disponiveis`.
 - `eventoDoOrganizador(db, id, conta)`.
 - `vagasOcupadas(db, eventoId)` e `vagasDisponiveis(db, evento)`.
-- `paginaDeGestao(ctx, evento, opcoes)` e a lista `secoes`.
+- `eventoDaGestao(ctx)`: o evento do endereço, ou 404.
+- `paginaDeGestao(ctx, eventoId, { aviso, erro, formulario })` e a lista `secoes`, de funções `(ctx, evento, opcoes) => html`.

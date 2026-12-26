@@ -15,6 +15,34 @@ const ESQUEMA = `
     conta_id   TEXT NOT NULL REFERENCES contas (id),
     expira_em  INTEGER NOT NULL
   ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS eventos (
+    id             TEXT PRIMARY KEY,
+    organizador_id TEXT NOT NULL REFERENCES contas (id),
+    nome           TEXT NOT NULL,
+    inicio         TEXT NOT NULL,
+    local          TEXT NOT NULL,
+    lotacao        INTEGER NOT NULL CHECK (lotacao >= 1),
+    preco_centavos INTEGER NOT NULL CHECK (preco_centavos > 0),
+    status         TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'cancelled'))
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS eventos_do_organizador ON eventos (organizador_id);
+
+  CREATE TABLE IF NOT EXISTS ingressos (
+    id             TEXT PRIMARY KEY,
+    evento_id      TEXT NOT NULL REFERENCES eventos (id),
+    codigo         TEXT NOT NULL UNIQUE,
+    canal          TEXT NOT NULL CHECK (canal IN ('vitrine', 'api')),
+    conta_id       TEXT REFERENCES contas (id),
+    email          TEXT NOT NULL,
+    preco_centavos INTEGER NOT NULL CHECK (preco_centavos > 0),
+    status         TEXT NOT NULL DEFAULT 'pending'
+                   CHECK (status IN ('pending', 'confirmed', 'declined', 'cancelled', 'refunded')),
+    criado_em      INTEGER NOT NULL,
+    checkin_em     INTEGER
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS ingressos_do_evento ON ingressos (evento_id, status);
+  CREATE INDEX IF NOT EXISTS ingressos_da_conta ON ingressos (conta_id);
 `;
 
 export function abrirBanco(caminho) {
