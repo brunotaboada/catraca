@@ -69,6 +69,7 @@ export function rota(metodo, caminho, acao) {
 }
 
 export function encontrarRota(rotas, metodo, caminho) {
+  if (metodo === 'HEAD') metodo = 'GET'; // O Node descarta o corpo sozinho.
   for (const candidata of rotas) {
     const encontro = candidata.expressao.exec(caminho);
     if (encontro && candidata.metodo === metodo) return { acao: candidata.acao, params: { ...encontro.groups } };

@@ -1,0 +1,27 @@
+name: gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gates em container
+        run: ./scripts/gates.sh
+      - name: Subir
+        run: ./scripts/subir.sh
+      - name: Conferir que responde
+        run: curl --fail --silent --show-error http://localhost:4100/saude
+      - name: Derrubar, e conferir que não sobrou nada
+        run: |
+          ./scripts/derrubar.sh
+          ! curl --silent --max-time 2 http://localhost:4100/saude
+          test -z "$(docker ps --quiet --filter name=catraca)"
