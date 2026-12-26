@@ -1,4 +1,4 @@
-import { cookieDeSessao, exigirParticipante, tokenDaRequisicao } from '../acesso.mjs';
+import { cookieDeSessao, tokenDaRequisicao } from '../acesso.mjs';
 import { abrirSessao, autenticar, cadastrar, encerrarSessao, SENHA_MINIMA } from '../contas.mjs';
 import { html } from '../html.mjs';
 import { lerFormulario, pagina, redirecionar, rota } from '../http.mjs';
@@ -57,9 +57,5 @@ export const rotasDeContas = [
   rota('POST', '/sair', (ctx) => {
     encerrarSessao(ctx.db, tokenDaRequisicao(ctx.req));
     return redirecionar('/', { 'Set-Cookie': cookieDeSessao('') });
-  }),
-  rota('GET', '/meus-ingressos', (ctx) => {
-    exigirParticipante(ctx);
-    return pagina(ctx, 'Meus ingressos', html`<p>Você ainda não comprou ingressos.</p>`);
   }),
 ];

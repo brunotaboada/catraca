@@ -43,6 +43,14 @@ const ESQUEMA = `
   ) STRICT;
   CREATE INDEX IF NOT EXISTS ingressos_do_evento ON ingressos (evento_id, status);
   CREATE INDEX IF NOT EXISTS ingressos_da_conta ON ingressos (conta_id);
+
+  -- Cobranças que o gateway ainda não respondeu. O número do cartão não é gravado.
+  CREATE TABLE IF NOT EXISTS cobrancas (
+    ingresso_id TEXT PRIMARY KEY REFERENCES ingressos (id),
+    aprovada    INTEGER NOT NULL CHECK (aprovada IN (0, 1)),
+    responde_em INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS cobrancas_por_vencimento ON cobrancas (responde_em);
 `;
 
 export function abrirBanco(caminho) {
