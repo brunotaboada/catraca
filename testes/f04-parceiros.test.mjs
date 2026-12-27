@@ -110,4 +110,15 @@ test('F04 API de parceiros', async (t) => {
     assert.equal((await api('GET', `/tickets/${usado.id}`))[1].checkedIn, true);
     assert.deepEqual(await api('GET', '/tickets/tkt_nada'), [404, { error: 'ticket_not_found' }]);
   });
+
+  for (let rodada = 1; rodada <= 5; rodada++) {
+    await t.test(`CA-F04-6: 30 compras simultâneas em 5 lugares, rodada ${rodada}`, async () => {
+      const id = await criarEvento(organizador, { nome: `Rajada ${rodada}`, lotacao: '5' });
+      const respostas = await Promise.all(Array.from({ length: 30 }, () => comprar(id)));
+      const recusadas = respostas.filter(([status]) => status !== 202);
+      assert.equal(respostas.length - recusadas.length, 5);
+      assert.deepEqual(recusadas, Array(25).fill([409, { error: 'sold_out' }]));
+      assert.equal(ingressos(id).length, 5);
+    });
+  }
 });
