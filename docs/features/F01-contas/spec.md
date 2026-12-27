@@ -9,10 +9,11 @@
 - **CSRF:** além do `SameSite=Lax`, todo POST de formulário com `Origin` de outro host recebe 403.
 - **Proteção da área de organizador:** `exigirOrganizador` fica num lugar só (`src/acesso.mjs`), e toda rota em `/organizador` passa por ele. Visitante é redirecionado para `/entrar`; participante recebe 403.
 - **Login:** a mensagem de erro é a mesma para e-mail inexistente e senha errada.
+- **Volta depois do login:** o campo `voltar` só aceita endereço deste site, decidido pelo parser de URL e não por comparação de texto.
 - **Seed** (`src/seed.mjs`): roda a cada subida e usa `ON CONFLICT DO NOTHING` pelo e-mail.
 
 ## Interface que esta feature provê
 
-- `contaDaRequisicao(ctx)`: a conta autenticada ou `null`.
+- `ctx.conta`: a conta autenticada ou `null`, preenchida em `src/app.mjs` a partir do cookie.
 - `exigirOrganizador(ctx)` e `exigirParticipante(ctx)`: a conta, ou interrompem a requisição.
 - `semear(db)`.

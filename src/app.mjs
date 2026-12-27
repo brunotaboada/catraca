@@ -18,7 +18,8 @@ const rotas = [
 
 export function criarApp({ db, config, gateway }) {
   return criarServidor(async (req) => {
-    const url = new URL(req.url, 'http://catraca');
+    const url = URL.parse(`http://catraca${req.url}`);
+    if (!url) return json(400, { error: 'bad_request' });
     // A chave vem antes de tudo, inclusive em endereço que não existe. Sem cookie, a API dispensa a checagem de origem.
     const daApi = /^\/api\/partner(\/|$)/.test(url.pathname);
     if (daApi) exigirChave({ req, config });

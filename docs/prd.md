@@ -157,4 +157,5 @@ Cada dependência do grafo tem pelo menos um critério que prova que o que uma f
 - Cadastro de organizador pelo produto.
 - Mais de um ingresso por compra, mapa de assentos, cancelamento ou transferência pelo participante.
 - Atualização em tempo real: recarregar a página basta.
+- Fim automático da venda na data do evento: o brief só tira um evento da venda pelo cancelamento.
 - Fuso horário configurável: tudo é exibido e lido no horário de Brasília (-03:00).
