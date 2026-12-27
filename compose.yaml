@@ -6,6 +6,7 @@ services:
       context: .
       target: app
     init: true
+    restart: on-failure
     environment:
       CATRACA_BANCO: /dados/catraca.db
       CATRACA_PORTA: "4100"
