@@ -22,6 +22,8 @@ test('F04 API de parceiros', async (t) => {
   const { db } = produto;
   const organizador = await produto.entrar(ORG_A);
   const api = (...pedido) => chamar(produto, ...pedido);
+  const comprar = (id, corpo = PEDIDO, cabecalhos = CHAVE) => api('POST', `/events/${id}/purchases`, { corpo, cabecalhos });
+  const ingressos = (id) => db.prepare('SELECT * FROM ingressos WHERE evento_id = ? ORDER BY rowid').all(id);
   const cancelar = (id) => db.prepare("UPDATE eventos SET status = 'cancelled' WHERE id = ?").run(id);
 
   await t.test('CA-F04-1: sem chave ou com chave errada, 401 antes de qualquer outra coisa', async () => {
@@ -50,5 +52,46 @@ test('F04 API de parceiros', async (t) => {
     await cancelar(await criarEvento(organizador, { nome: 'Cancelado' }));
     const evento = { id, name: 'Publicado', startsAt: `${EVENTO.inicio}:00-03:00`, priceCents: 4550, availableSeats: 7 };
     assert.deepEqual(await api('GET', '/events'), [200, [evento]]);
+  });
+
+  await t.test('CA-F04-3: compra válida dá 202 pendente, mesmo com Origin de outro site', async () => {
+    const id = await criarEvento(organizador, { nome: 'Compra' });
+    const [status, corpo] = await comprar(id, PEDIDO, { ...CHAVE, Origin: 'https://parceiro.example' });
+    const [ingresso] = ingressos(id);
+    assert.equal(status, 202);
+    assert.deepEqual(corpo, { ticketId: ingresso.id, code: ingresso.codigo, status: 'pending' });
+    assert.deepEqual([ingresso.canal, ingresso.conta_id, ingresso.email], ['api', null, PEDIDO.buyerEmail]);
+  });
+
+  await t.test('CA-F04-4: corpo inválido dá 422, exista ou não o evento, e não cria ingresso', async () => {
+    const id = await criarEvento(organizador, { nome: 'Corpo inválido' });
+    const { buyerEmail, cardNumber } = PEDIDO;
+    const invalidos = [
+      '', ' ', '{quebrado', 'null', '[]', '42', '"texto"', 'true', '{}', [PEDIDO],
+      { buyerEmail }, { cardNumber }, { ...PEDIDO, buyerEmail: 'sem-arroba' }, { ...PEDIDO, cardNumber: '123' },
+      { ...PEDIDO, cardNumber: Number(cardNumber) }, { ...PEDIDO, cardNumber: '4000 0000 0000 0001' },
+      { ...PEDIDO, cardNumber: [cardNumber] }, { ...PEDIDO, buyerEmail: [buyerEmail] },
+      { ...PEDIDO, buyerEmail: { length: 1 } }, { buyerEmail: null, cardNumber: null },
+    ];
+    for (const corpo of invalidos) {
+      for (const evento of [id, 'evt_nada']) {
+        assert.deepEqual(await comprar(evento, corpo), [422, { error: 'invalid_request' }], JSON.stringify(corpo));
+      }
+    }
+    assert.equal(ingressos(id).length, 0);
+  });
+
+  await t.test('CA-F04-4: evento fora da venda dá 404, e lotado dá 409', async () => {
+    const rascunho = await criarEvento(organizador, { nome: 'Rascunho 404' }, { rascunho: true });
+    const cancelado = await criarEvento(organizador, { nome: 'Cancelado 404' });
+    cancelar(cancelado);
+    for (const id of ['evt_nada', rascunho, cancelado]) {
+      assert.deepEqual(await comprar(id), [404, { error: 'event_not_available' }]);
+    }
+    const lotado = await criarEvento(organizador, { nome: 'Lotado', lotacao: '1' });
+    assert.equal((await comprar(lotado))[0], 202);
+    assert.deepEqual(await comprar(lotado), [409, { error: 'sold_out' }]);
+    assert.deepEqual(await comprar(lotado, {}), [422, { error: 'invalid_request' }], 'o corpo vem antes da vaga');
+    assert.equal(ingressos(lotado).length, 1);
   });
 });
