@@ -10,6 +10,7 @@
 - **Ordem dos erros:** chave, corpo, evento, vaga.
 - **Origem:** a checagem de CSRF não vale para a API, que não usa cookie.
 - **`startsAt`:** o ISO 8601 com `-03:00` que o evento já guarda.
+- **Listagem:** um array puro, sem envelope, como no exemplo do brief.
 - **Cache:** respostas com `Cache-Control: no-store`.
 
 ## Interface que esta feature provê
