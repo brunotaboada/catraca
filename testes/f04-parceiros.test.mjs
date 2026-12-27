@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { config } from '../src/config.mjs';
-import { criarEvento, EVENTO, ORG_A, subirProduto } from './ajuda.mjs';
+import { criarEvento, EVENTO, inserirIngresso, ORG_A, subirProduto } from './ajuda.mjs';
 
 const CHAVE = { 'X-Api-Key': config.chaveParceiro };
 const RAPIDO_APROVADO = '4000000000000001';
+const LENTO_APROVADO = '4000000000000003';
 const PEDIDO = { buyerEmail: 'comprador@example.com', cardNumber: RAPIDO_APROVADO };
 
 /** Chama a API e devolve `[status, corpo]`. Um `corpo` em texto vai como está, para os testes de JSON quebrado. */
@@ -93,5 +94,20 @@ test('F04 API de parceiros', async (t) => {
     assert.deepEqual(await comprar(lotado), [409, { error: 'sold_out' }]);
     assert.deepEqual(await comprar(lotado, {}), [422, { error: 'invalid_request' }], 'o corpo vem antes da vaga');
     assert.equal(ingressos(lotado).length, 1);
+  });
+
+  await t.test('CA-F04-5: consulta com os cinco campos em cada status, e 404 se não existir', async () => {
+    const eventId = await criarEvento(organizador, { nome: 'Consulta' });
+    const [, { ticketId, code }] = await comprar(eventId, { ...PEDIDO, cardNumber: LENTO_APROVADO });
+    assert.deepEqual(await api('GET', `/tickets/${ticketId}`), [200, { ticketId, code, eventId, status: 'pending', checkedIn: false }]);
+
+    for (const status of ['confirmed', 'declined', 'cancelled', 'refunded']) {
+      const { id, codigo } = inserirIngresso(db, eventId, status);
+      const esperado = { ticketId: id, code: codigo, eventId, status, checkedIn: false };
+      assert.deepEqual(await api('GET', `/tickets/${id}`), [200, esperado]);
+    }
+    const usado = inserirIngresso(db, eventId, 'confirmed', { checkin: Date.now() });
+    assert.equal((await api('GET', `/tickets/${usado.id}`))[1].checkedIn, true);
+    assert.deepEqual(await api('GET', '/tickets/tkt_nada'), [404, { error: 'ticket_not_found' }]);
   });
 });

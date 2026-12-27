@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { emailValido } from '../contas.mjs';
 import { eventosAVenda } from '../eventos.mjs';
 import { Interrupcao, json, lerCorpo, rota } from '../http.mjs';
-import { cartaoValido, comprar } from '../ingressos.mjs';
+import { buscarIngresso, cartaoValido, comprar } from '../ingressos.mjs';
 
 const STATUS_DO_ERRO = { event_not_available: 404, sold_out: 409 };
 
@@ -48,7 +48,20 @@ async function comprarPelaApi({ req, db, gateway, params }) {
   return json(202, { ticketId: ingresso.id, code: ingresso.codigo, status: ingresso.status });
 }
 
+function consultarIngresso({ db, params }) {
+  const ingresso = buscarIngresso(db, params.id);
+  if (!ingresso) return json(404, { error: 'ticket_not_found' });
+  return json(200, {
+    ticketId: ingresso.id,
+    code: ingresso.codigo,
+    eventId: ingresso.evento_id,
+    status: ingresso.status,
+    checkedIn: ingresso.checkin_em !== null,
+  });
+}
+
 export const rotasDeParceiros = [
   rota('GET', '/api/partner/events', listarEventos),
   rota('POST', '/api/partner/events/:id/purchases', comprarPelaApi),
+  rota('GET', '/api/partner/tickets/:id', consultarIngresso),
 ];
