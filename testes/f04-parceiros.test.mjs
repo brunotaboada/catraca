@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { config } from '../src/config.mjs';
-import { subirProduto } from './ajuda.mjs';
+import { criarEvento, EVENTO, ORG_A, subirProduto } from './ajuda.mjs';
 
 const CHAVE = { 'X-Api-Key': config.chaveParceiro };
 const RAPIDO_APROVADO = '4000000000000001';
@@ -19,7 +19,10 @@ async function chamar(produto, metodo, caminho, { corpo, cabecalhos = CHAVE } = 
 
 test('F04 API de parceiros', async (t) => {
   const produto = await subirProduto(t, { escala: 0.05 });
+  const { db } = produto;
+  const organizador = await produto.entrar(ORG_A);
   const api = (...pedido) => chamar(produto, ...pedido);
+  const cancelar = (id) => db.prepare("UPDATE eventos SET status = 'cancelled' WHERE id = ?").run(id);
 
   await t.test('CA-F04-1: sem chave ou com chave errada, 401 antes de qualquer outra coisa', async () => {
     const chamadas = [
@@ -39,5 +42,13 @@ test('F04 API de parceiros', async (t) => {
         }
       }
     }
+  });
+
+  await t.test('CA-F04-2: lista só os publicados, com os cinco campos', async () => {
+    const id = await criarEvento(organizador, { nome: 'Publicado', lotacao: '7', preco: '45,50' });
+    await criarEvento(organizador, { nome: 'Rascunho' }, { rascunho: true });
+    await cancelar(await criarEvento(organizador, { nome: 'Cancelado' }));
+    const evento = { id, name: 'Publicado', startsAt: `${EVENTO.inicio}:00-03:00`, priceCents: 4550, availableSeats: 7 };
+    assert.deepEqual(await api('GET', '/events'), [200, [evento]]);
   });
 });
