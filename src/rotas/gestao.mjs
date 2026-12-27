@@ -9,6 +9,7 @@ import {
 import { formatarData, formatarDinheiro } from '../formatos.mjs';
 import { html } from '../html.mjs';
 import { Interrupcao, lerFormulario, naoEncontrada, pagina, redirecionar, rota } from '../http.mjs';
+import { secaoDeCancelamento } from './secao-de-cancelamento.mjs';
 
 const enderecoDaGestao = (id) => `/organizador/eventos/${id}`;
 
@@ -50,6 +51,7 @@ function secaoDeEdicao(ctx, evento, { formulario }) {
 const secoes = [
   secaoDePublicacao,
   secaoDeEdicao,
+  secaoDeCancelamento,
 ];
 
 /** Relê o evento, para a página mostrar o estado depois da ação. */

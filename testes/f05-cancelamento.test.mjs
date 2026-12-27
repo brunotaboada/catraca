@@ -61,6 +61,15 @@ test('F05 cancelamento', async (t) => {
     assert.match((await a.abrir(gestao(id))).texto, /Status do evento: <strong>cancelado</);
   });
 
+  await t.test('CA-F05-1: a gestão só oferece o cancelamento de evento publicado, com a caixa de confirmação', async () => {
+    const id = await criarEvento(a, { nome: 'Oferta' }, { rascunho: true });
+    assert.doesNotMatch((await a.abrir(gestao(id))).texto, /\/cancelar"/);
+    await a.postar(`${gestao(id)}/publicar`);
+    const { texto } = await a.abrir(gestao(id));
+    assert.ok(texto.includes(`action="${gestao(id)}/cancelar"`));
+    assert.match(texto, /<input type="checkbox" name="confirmo" value="sim" required> Entendo que isso não pode ser desfeito/);
+  });
+
   await t.test('CA-F05-1: rascunho e evento já cancelado são recusados', async () => {
     const rascunho = await criarEvento(a, { nome: 'Rascunho' }, { rascunho: true });
     const cancelado = await criarEvento(a, { nome: 'Cancelado' });
