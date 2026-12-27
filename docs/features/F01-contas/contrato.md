@@ -19,6 +19,7 @@
 | I7 | Os mesmos endereços com o participante da seed | 403 |
 | I8 | Rodar `node src/seed.mjs` duas vezes no mesmo banco e contar as contas | sai com código 0 nas duas; dois organizadores e um participante |
 | I9 | POST `/entrar` com cabeçalho `Origin: https://outro.example` | 403 |
+| I10 | POST `/entrar` e POST `/cadastro` com `voltar` igual a `//outro.example`, `/\outro.example`, `/<tab>/outro.example`, `/.//outro.example` e `/€` | nenhum `Location` leva a outro host, e o produto continua respondendo a `/saude` |
 
 ## Mapeamento
 
@@ -30,4 +31,4 @@
 | CA-F01-4 | I6, I7 |
 | CA-F01-5 | I8 |
 
-O item I9 vem da spec e não de um critério do PRD.
+Os itens I9 e I10 vêm da spec e não de um critério do PRD. O I10 entrou depois da rodada 1: o avaliador achou, fora do contrato, um POST que derrubava o processo e um redirecionamento para outro site.

@@ -71,8 +71,19 @@ test('F01 contas e acesso', async (t) => {
     const visitante = produto.visitante();
     assert.equal((await visitante.postar('/entrar', PARTICIPANTE, { Origin: 'https://outro.example' })).status, 403);
     assert.equal((await visitante.postar('/entrar', PARTICIPANTE, { Origin: 'null' })).status, 403);
-    for (const voltar of ['//outro.example', '/\\outro.example', 'https://outro.example']) {
-      assert.equal((await visitante.postar('/entrar', { ...PARTICIPANTE, voltar })).destino, '/');
+    const paraFora = ['//outro.example', '/\\outro.example', 'https://outro.example', '/\t/outro.example', '/.//outro.example'];
+    for (const voltar of paraFora) {
+      assert.equal((await visitante.postar('/entrar', { ...PARTICIPANTE, voltar })).destino, '/', JSON.stringify(voltar));
     }
+    assert.equal((await visitante.postar('/entrar', { ...PARTICIPANTE, voltar: '/eventos/evt_1' })).destino, '/eventos/evt_1');
+  });
+
+  await t.test('entrada estranha não derruba o servidor', async () => {
+    const visitante = produto.visitante();
+    const { status, destino } = await visitante.postar('/entrar', { ...PARTICIPANTE, voltar: '/€\r\nX: 1' });
+    assert.deepEqual([status, destino], [303, '/%E2%82%ACX:%201']);
+    assert.equal((await visitante.abrir('//')).status, 404);
+    assert.equal((await visitante.abrir('/eventos/%E0%A4%A')).status, 404);
+    assert.equal((await visitante.abrir('/saude')).status, 200);
   });
 });

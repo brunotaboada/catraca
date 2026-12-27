@@ -79,18 +79,19 @@ export function encontrarRota(rotas, metodo, caminho) {
 
 export function criarServidor(atender) {
   return createServer(async (req, res) => {
-    let resposta;
+    const responder = ({ status, cabecalhos, corpo }) => {
+      res.writeHead(status, { ...SEGURANCA, ...cabecalhos });
+      res.end(corpo);
+    };
+    // Escrever a resposta também pode falhar (um cabeçalho inválido, por exemplo),
+    // e um erro fora do try encerraria o processo.
     try {
-      resposta = await atender(req);
+      responder(await atender(req));
     } catch (erro) {
-      if (erro instanceof Interrupcao) {
-        resposta = erro.resposta;
-      } else {
-        console.error(erro);
-        resposta = json(500, { error: 'internal_error' });
-      }
+      if (erro instanceof Interrupcao) return responder(erro.resposta);
+      console.error(erro);
+      if (res.headersSent) res.destroy();
+      else responder(json(500, { error: 'internal_error' }));
     }
-    res.writeHead(resposta.status, { ...SEGURANCA, ...resposta.cabecalhos });
-    res.end(resposta.corpo);
   });
 }

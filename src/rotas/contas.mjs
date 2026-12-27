@@ -3,8 +3,16 @@ import { abrirSessao, autenticar, cadastrar, encerrarSessao, SENHA_MINIMA } from
 import { html } from '../html.mjs';
 import { lerFormulario, pagina, redirecionar, rota } from '../http.mjs';
 
-/** Só endereços deste site: `//outro.site` e `/\outro.site` levariam para fora. */
-const destinoSeguro = (voltar) => (/^\/(?![/\\])/.test(voltar ?? '') ? voltar : null);
+/**
+ * Só endereços deste site. Quem decide é o parser de URL, o mesmo critério do navegador:
+ * `//outro.site`, `/\outro.site` e até `/<tab>/outro.site` levariam para fora.
+ */
+function destinoSeguro(voltar) {
+  if (!voltar?.startsWith('/')) return null;
+  const url = URL.parse(voltar, 'http://catraca');
+  if (url?.host !== 'catraca' || url.pathname.startsWith('//')) return null;
+  return url.pathname + url.search;
+}
 
 function telaDeCadastro(ctx, dados = {}, erro = null) {
   const corpo = html`
