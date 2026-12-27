@@ -95,6 +95,22 @@ test('F05 cancelamento', async (t) => {
     assert.deepEqual(statusDosIngressos(id), ['confirmed']);
   });
 
+  await t.test('CA-F05-2 e X-F02-F05: cancelado não se edita nem se publica, pela página ou por POST direto', async () => {
+    const id = await criarEvento(a, { nome: 'Definitivo' });
+    await cancelar(id);
+    const { texto } = await a.abrir(gestao(id));
+    // O único formulário que resta é o de sair, no cabeçalho.
+    assert.deepEqual(texto.match(/<form[^>]*>/g), ['<form method="post" action="/sair">']);
+
+    const antes = linha(id);
+    for (const acao of ['editar', 'publicar']) {
+      const resposta = await a.postar(`${gestao(id)}/${acao}`, { ...EVENTO, nome: 'Voltou' });
+      assert.equal(resposta.status, 422, acao);
+      assert.match(resposta.texto, /class="erro"/);
+      assert.deepEqual(linha(id), antes);
+    }
+  });
+
   await t.test('CA-F05-4: só o dono cancela', async () => {
     const id = await criarEvento(a, { nome: 'Segredo de A' });
     inserirIngresso(db, id, 'confirmed');
