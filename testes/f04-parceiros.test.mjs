@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { config } from '../src/config.mjs';
-import { criarEvento, EVENTO, inserirIngresso, ORG_A, subirProduto } from './ajuda.mjs';
+import { criarEvento, esperar, EVENTO, inserirIngresso, ORG_A, PARTICIPANTE, subirProduto, textoVisivel } from './ajuda.mjs';
 
 const CHAVE = { 'X-Api-Key': config.chaveParceiro };
 const RAPIDO_APROVADO = '4000000000000001';
@@ -22,6 +22,7 @@ test('F04 API de parceiros', async (t) => {
   const produto = await subirProduto(t, { escala: 0.05 });
   const { db } = produto;
   const organizador = await produto.entrar(ORG_A);
+  const participante = await produto.entrar(PARTICIPANTE);
   const api = (...pedido) => chamar(produto, ...pedido);
   const comprar = (id, corpo = PEDIDO, cabecalhos = CHAVE) => api('POST', `/events/${id}/purchases`, { corpo, cabecalhos });
   const ingressos = (id) => db.prepare('SELECT * FROM ingressos WHERE evento_id = ? ORDER BY rowid').all(id);
@@ -121,4 +122,39 @@ test('F04 API de parceiros', async (t) => {
       assert.equal(ingressos(id).length, 5);
     });
   }
+
+  await t.test('X-F02-F04: o evento existe para a API quando é publicado, com as vagas da vitrine', async () => {
+    const id = await criarEvento(organizador, { nome: 'Estreia', lotacao: '4' }, { rascunho: true });
+    const naApi = async () => (await api('GET', '/events'))[1].find((evento) => evento.id === id);
+    const naVitrine = async () => textoVisivel((await participante.abrir(`/eventos/${id}`)).texto);
+    assert.equal(await naApi(), undefined);
+    assert.deepEqual(await comprar(id), [404, { error: 'event_not_available' }]);
+
+    await organizador.postar(`/organizador/eventos/${id}/publicar`);
+    assert.equal((await naApi()).availableSeats, 4);
+    assert.match(await naVitrine(), /4 vagas disponíveis/);
+    assert.equal((await comprar(id))[0], 202);
+    assert.equal((await naApi()).availableSeats, 3);
+    assert.match(await naVitrine(), /3 vagas disponíveis/);
+  });
+
+  await t.test('X-F03-F04: a API consulta o ingresso da vitrine, e os dois canais disputam as mesmas vagas', async () => {
+    const id = await criarEvento(organizador, { nome: 'Dois canais', lotacao: '2' });
+    const comprarNaVitrine = () => participante.postar(`/eventos/${id}/comprar`, { cartao: RAPIDO_APROVADO });
+    assert.equal((await comprarNaVitrine()).status, 303);
+    assert.equal((await comprar(id))[0], 202);
+
+    assert.deepEqual(await comprar(id), [409, { error: 'sold_out' }]);
+    const recusada = await comprarNaVitrine();
+    assert.equal(recusada.status, 409);
+    assert.match(recusada.texto, /Ingressos esgotados/);
+
+    for (let i = 0; i < 100 && ingressos(id).some((x) => x.status === 'pending'); i++) await esperar(50);
+    const [daVitrine, daApi] = ingressos(id);
+    assert.deepEqual([daVitrine.canal, daApi.canal], ['vitrine', 'api']);
+    for (const { id: ticketId, codigo } of [daVitrine, daApi]) {
+      const esperado = { ticketId, code: codigo, eventId: id, status: 'confirmed', checkedIn: false };
+      assert.deepEqual(await api('GET', `/tickets/${ticketId}`), [200, esperado]);
+    }
+  });
 });
