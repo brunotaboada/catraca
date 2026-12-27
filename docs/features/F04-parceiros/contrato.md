@@ -35,3 +35,12 @@
 | CA-F04-6 | I9 |
 | X-F02-F04 | I10 |
 | X-F03-F04 | I11, I12 |
+
+## Comando da rajada (I9)
+
+```bash
+seq 30 | xargs -P 30 -I{} curl -s -o /dev/null -w "%{http_code}\n" \
+  -X POST "$API/api/partner/events/$EVENTO/purchases" \
+  -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"buyerEmail":"carga{}@example.com","cardNumber":"4000000000000001"}' | sort | uniq -c
+```

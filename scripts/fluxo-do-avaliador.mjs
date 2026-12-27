@@ -28,6 +28,9 @@ async function api(metodo, caminho, corpo, chave = CHAVE) {
 const comprar = (id, final, email = 'fluxo@example.com') =>
   api('POST', `/events/${id}/purchases`, { buyerEmail: email, cardNumber: `400000000000${final}` });
 const listado = async (id) => (await api('GET', '/events'))[1].find((evento) => evento.id === id);
+/** O trecho da vitrine que vai do nome do evento até as vagas dele. */
+const naVitrine = async (evento) =>
+  new RegExp(`${nome(evento)} .*?(vagas? disponíve(?:l|is)|Ingressos esgotados)`).exec(textoVisivel((await visitante.abrir('/')).texto))?.[0];
 const status = async (ticketId) => (await api('GET', `/tickets/${ticketId}`))[1].status;
 
 /** Consulta até o valor esperado aparecer, e falha se passar do prazo do brief. */
@@ -63,7 +66,7 @@ async function passo(numero, titulo, acao) {
 const a = await entrar(ORG_A);
 const b = await entrar(ORG_B);
 const novo = new Navegador(WEB);
-let e1, c1, t2, c2, compraDeT2, e3, t5, t6, c6, compraDeT5;
+let e1, c1, t2, c2, t4, compraDeT2, e3, t5, t6, c6, compraDeT5;
 
 await passo(2, 'rascunho fora da vitrine e da API', async () => {
   e1 = await criarEvento(a, { nome: nome('E1'), lotacao: '2', preco: '100,00' }, { rascunho: true });
@@ -79,7 +82,7 @@ await passo(3, 'data de ontem rejeitada', async () => {
 
 await passo(4, 'publicado aparece com 2 vagas e 10000 centavos', async () => {
   await a.postar(`${gestao(e1)}/publicar`);
-  assert.ok((await visitante.abrir('/')).texto.includes(nome('E1')));
+  assert.match(await naVitrine('E1'), /R\$ 100,00 2 vagas disponíveis$/);
   const { availableSeats, priceCents } = await listado(e1);
   assert.deepEqual([availableSeats, priceCents], [2, 10000]);
 });
@@ -105,6 +108,7 @@ await passo(6, 'compra lenta pela API ocupa a última vaga', async () => {
 
 await passo(7, 'esgotado na API e na vitrine', async () => {
   assert.deepEqual(await comprar(e1, '0001'), [409, { error: 'sold_out' }]);
+  assert.match(await naVitrine('E1'), /R\$ 100,00 Ingressos esgotados$/);
   assert.match((await novo.abrir(`/eventos/${e1}`)).texto, /Ingressos esgotados/);
   assert.match((await novo.postar(`/eventos/${e1}/comprar`, { cartao: '4000000000000001' })).texto, /Ingressos esgotados/);
   assert.ok(segundosDesde(compraDeT2) < 30);
@@ -122,7 +126,7 @@ await passo(9, 'lotação, preço novo e receita', async () => {
   const editar = (troca) => a.postar(`${gestao(e1)}/editar`, { ...EVENTO, nome: nome('E1'), ...troca });
   assert.equal((await editar({ lotacao: '1' })).status, 422);
   assert.equal((await editar({ lotacao: '3', preco: '150,00' })).status, 303);
-  const [, t4] = await comprar(e1, '0001');
+  [, t4] = await comprar(e1, '0001');
   await em(5, () => status(t4.ticketId), 'confirmed');
   assert.deepEqual(await painel(a, e1), ['3', '0', '0', '0', 'R$ 350,00', '0']);
 });
@@ -137,11 +141,13 @@ await passo(10, 'check-in de E1', async () => {
 
 await passo(11, 'cada organizador no seu evento', async () => {
   assert.ok(!(await b.abrir('/organizador')).texto.includes(nome('E1')));
-  for (const quem of [b, await entrar(PARTICIPANTE), visitante]) {
-    const { status: codigo, texto } = await quem.abrir(gestao(e1));
-    assert.notEqual(codigo, 200);
-    for (const dado of [nome('E1'), 'R$ 350,00', 'Confirmados', c1]) assert.ok(!texto.includes(dado), dado);
+  for (const [quem, esperado] of [[b, 404], [await entrar(PARTICIPANTE), 403], [visitante, 303]]) {
+    for (const resposta of [await quem.abrir(gestao(e1)), await quem.postar(`${gestao(e1)}/check-in`, { codigo: t4.code })]) {
+      assert.equal(resposta.status, esperado);
+      for (const dado of [nome('E1'), 'R$ 350,00', 'Confirmados', 'Entrada liberada']) assert.ok(!resposta.texto.includes(dado), dado);
+    }
   }
+  assert.equal((await api('GET', `/tickets/${t4.ticketId}`))[1].checkedIn, false);
   const e2 = await criarEvento(b, { nome: nome('E2'), lotacao: '1', preco: '20,00' });
   const [, { code: c3 }] = await comprar(e2, '0001');
   assert.equal(await checkin(a, e1, c3), 'Ingresso inválido para este evento');
