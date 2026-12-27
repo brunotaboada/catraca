@@ -119,8 +119,9 @@ test('F05 cancelamento', async (t) => {
     const id = await criarEvento(a, { nome: 'Definitivo' });
     await cancelar(id);
     const { texto } = await a.abrir(gestao(id));
-    // O único formulário que resta é o de sair, no cabeçalho.
-    assert.deepEqual(texto.match(/<form[^>]*>/g), ['<form method="post" action="/sair">']);
+    // Restam o de sair, no cabeçalho, e o check-in, que a F06 mantém para responder pela lista de R10.
+    const destinos = [...texto.matchAll(/<form[^>]*action="([^"]*)"/g)].map(([, destino]) => destino);
+    assert.deepEqual(destinos, ['/sair', `${gestao(id)}/check-in`]);
 
     const antes = linha(id);
     for (const acao of ['editar', 'publicar']) {

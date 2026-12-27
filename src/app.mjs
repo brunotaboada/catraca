@@ -5,6 +5,7 @@ import { rotasDeCancelamento } from './rotas/cancelamento.mjs';
 import { rotasDeCompra } from './rotas/compra.mjs';
 import { rotasDeContas } from './rotas/contas.mjs';
 import { rotasDeGestao } from './rotas/gestao.mjs';
+import { rotasDaOperacao } from './rotas/operacao.mjs';
 import { exigirChave, rotasDeParceiros } from './rotas/parceiros.mjs';
 import { rotasDaVitrine } from './rotas/vitrine.mjs';
 
@@ -15,6 +16,7 @@ const rotas = [
   ...rotasDeCompra,
   ...rotasDeGestao,
   ...rotasDeCancelamento,
+  ...rotasDaOperacao,
   ...rotasDeParceiros,
 ];
 

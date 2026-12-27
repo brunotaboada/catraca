@@ -10,6 +10,7 @@ import { formatarData, formatarDinheiro } from '../formatos.mjs';
 import { html } from '../html.mjs';
 import { Interrupcao, lerFormulario, naoEncontrada, pagina, redirecionar, rota } from '../http.mjs';
 import { secaoDeCancelamento } from './secao-de-cancelamento.mjs';
+import { secaoDeCheckin, secaoDoPainel } from './secoes-da-operacao.mjs';
 
 const enderecoDaGestao = (id) => `/organizador/eventos/${id}`;
 
@@ -50,12 +51,14 @@ function secaoDeEdicao(ctx, evento, { formulario }) {
 /** Seções da página de gestão, na ordem em que aparecem. Cada feature acrescenta a sua. */
 const secoes = [
   secaoDePublicacao,
+  secaoDeCheckin,
+  secaoDoPainel,
   secaoDeEdicao,
   secaoDeCancelamento,
 ];
 
 /** Relê o evento, para a página mostrar o estado depois da ação. */
-export function paginaDeGestao(ctx, eventoId, { aviso, erro, formulario } = {}) {
+export function paginaDeGestao(ctx, eventoId, { aviso, erro, formulario, status = erro ? 422 : 200 } = {}) {
   const evento = eventoDoOrganizador(ctx.db, eventoId, ctx.conta);
   const corpo = html`
     ${aviso && html`<p class="aviso" role="status">${aviso}</p>`}
@@ -63,7 +66,7 @@ export function paginaDeGestao(ctx, eventoId, { aviso, erro, formulario } = {}) 
     <p>${formatarData(evento.inicio)}<br>${evento.local}</p>
     <p>Status do evento: <strong>${ROTULOS_DO_EVENTO[evento.status]}</strong></p>
     ${secoes.map((secao) => secao(ctx, evento, { formulario }))}`;
-  return pagina(ctx, evento.nome, corpo, { status: erro ? 422 : 200 });
+  return pagina(ctx, evento.nome, corpo, { status });
 }
 
 /** O evento do endereço, se for do organizador autenticado. Senão, 404. */

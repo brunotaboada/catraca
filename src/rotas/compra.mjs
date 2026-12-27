@@ -34,11 +34,10 @@ function meusIngressos(ctx) {
   const ingressos = ingressosDaConta(ctx.db, exigirParticipante(ctx));
   const tabela = html`<p class="suave">O pagamento é confirmado em alguns segundos. Recarregue a página para ver o status atual.</p>
     <div class="rolagem"><table>
-      <thead><tr><th>Evento</th><th>Início</th><th>Status</th><th>Código</th></tr></thead>
+      <thead><tr><th>Evento</th><th>Status</th><th>Código</th></tr></thead>
       <tbody>${ingressos.map(
         (ingresso) => html`<tr>
-          <td>${ingresso.evento}</td>
-          <td>${formatarData(ingresso.inicio)}</td>
+          <td>${ingresso.evento}<br><span class="suave">${formatarData(ingresso.inicio)}</span></td>
           <td>${ROTULOS[ingresso.status]}</td>
           <td><code>${ingresso.codigo}</code></td>
         </tr>`,
