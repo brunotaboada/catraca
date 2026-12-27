@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { test } from 'node:test';
+import { promisify } from 'node:util';
 import { abrirBanco } from '../src/banco.mjs';
 import { cancelarEvento } from '../src/cancelamento.mjs';
 import { criarEvento as criarRascunho, publicarEvento } from '../src/eventos.mjs';
 import { semear } from '../src/seed.mjs';
-import { criarEvento, EVENTO, inserirIngresso, ORG_A, ORG_B, PARTICIPANTE, subirProduto } from './ajuda.mjs';
+import { vagasDisponiveis } from '../src/vagas.mjs';
+import { criarEvento, esperar, EVENTO, inserirIngresso, ORG_A, ORG_B, PARTICIPANTE, subirProduto } from './ajuda.mjs';
 
+const executar = promisify(execFile);
+const RAPIDO_APROVADO = '4000000000000001';
+const RAPIDO_RECUSADO = '4000000000000002';
+const LENTO_APROVADO = '4000000000000003';
 const CINCO_STATUS = ['pending', 'confirmed', 'declined', 'cancelled', 'refunded'];
 
 test('CA-F05-1 e CA-F05-3: no domínio, cancelar muda pendentes e confirmados e mais ninguém', async (t) => {
@@ -53,6 +60,19 @@ test('F05 cancelamento', async (t) => {
   const linha = (id) => db.prepare('SELECT * FROM eventos WHERE id = ?').get(id);
   const statusDosIngressos = (id) =>
     db.prepare('SELECT status FROM ingressos WHERE evento_id = ? ORDER BY rowid').all(id).map((x) => x.status);
+  const comprar = (id, cartao) => participante.postar(`/eventos/${id}/comprar`, { cartao });
+  const cobrancas = (id) =>
+    db.prepare('SELECT count(*) AS n FROM cobrancas c JOIN ingressos i ON i.id = c.ingresso_id WHERE i.evento_id = ?').get(id).n;
+  const ate = async (condicao, oque) => {
+    for (let i = 0; i < 1000; i++) {
+      if (condicao()) return;
+      await esperar(10);
+    }
+    assert.fail(`não aconteceu em 10 s: ${oque}`);
+  };
+  const gatewayResponder = (id) => ate(() => cobrancas(id) === 0, 'o gateway responder a todas as compras');
+  const semIngressoVivo = (id) =>
+    assert.deepEqual(statusDosIngressos(id).filter((s) => !['cancelled', 'refunded'].includes(s)), []);
 
   await t.test('CA-F05-1: o dono cancela um evento publicado', async () => {
     const id = await criarEvento(a, { nome: 'Vai cair' });
@@ -121,5 +141,66 @@ test('F05 cancelamento', async (t) => {
     }
     assert.equal(linha(id).status, 'published');
     assert.deepEqual(statusDosIngressos(id), ['confirmed']);
+  });
+
+  await t.test('CA-F05-3 e X-F03-F05: compras de verdade nos três status, e o gateway atrasado não muda nada', async () => {
+    const id = await criarEvento(a, { nome: 'Três status' });
+    await comprar(id, RAPIDO_APROVADO);
+    await comprar(id, RAPIDO_RECUSADO);
+    await ate(() => cobrancas(id) === 0, 'as compras rápidas serem respondidas');
+    await comprar(id, LENTO_APROVADO);
+    assert.deepEqual(statusDosIngressos(id), ['confirmed', 'declined', 'pending']);
+
+    assert.equal((await cancelar(id)).status, 303);
+    assert.deepEqual(statusDosIngressos(id), ['refunded', 'declined', 'cancelled']);
+    assert.equal(cobrancas(id), 1, 'a resposta do gateway ainda está por vir');
+    await gatewayResponder(id);
+    assert.deepEqual(statusDosIngressos(id), ['refunded', 'declined', 'cancelled']);
+  });
+
+  await t.test('X-F02-F05: cancelado some da vitrine e do endereço público, com zero vagas', async () => {
+    const id = await criarEvento(a, { nome: 'Sumiço' });
+    assert.match((await visitante.abrir('/')).texto, /Sumiço/);
+    await cancelar(id);
+    assert.doesNotMatch((await visitante.abrir('/')).texto, /Sumiço/);
+    assert.equal((await visitante.abrir(`/eventos/${id}`)).status, 404);
+    assert.equal(vagasDisponiveis(db, linha(id)), 0);
+  });
+
+  await t.test('X-F03-F05: compra depois do cancelamento é recusada', async () => {
+    const id = await criarEvento(a, { nome: 'Tarde demais' });
+    await cancelar(id);
+    assert.equal((await comprar(id, RAPIDO_APROVADO)).status, 404);
+    assert.deepEqual(statusDosIngressos(id), []);
+  });
+
+  for (let rodada = 1; rodada <= 5; rodada++) {
+    await t.test(`X-F03-F05: 20 compras e o cancelamento ao mesmo tempo, rodada ${rodada}`, async () => {
+      const id = await criarEvento(a, { nome: `Corrida ${rodada}`, lotacao: '100' });
+      const dezCompras = () =>
+        Promise.all(Array.from({ length: 10 }, (_, i) => comprar(id, i % 2 ? RAPIDO_APROVADO : LENTO_APROVADO)));
+      const [antes, cancelamento, depois] = await Promise.all([dezCompras(), cancelar(id), dezCompras()]);
+
+      assert.equal(cancelamento.status, 303);
+      const respostas = [...antes, ...depois].map((r) => r.status);
+      assert.deepEqual(respostas.filter((s) => s !== 303 && s !== 404), []);
+      assert.equal(statusDosIngressos(id).length, respostas.filter((s) => s === 303).length);
+      semIngressoVivo(id);
+      await gatewayResponder(id);
+      semIngressoVivo(id);
+    });
+  }
+
+  await t.test('X-F03-F05: compras de outros processos durante o cancelamento', async () => {
+    const id = await criarEvento(a, { nome: 'Processos', lotacao: '100000' });
+    const compradores = Array.from({ length: 3 }, () =>
+      executar(process.execPath, ['testes/comprador.mjs', produto.banco, id, '0', '300']),
+    );
+    await ate(() => statusDosIngressos(id).length > 0, 'a primeira venda');
+    assert.equal((await cancelar(id)).status, 303);
+    semIngressoVivo(id);
+    const vendidos = (await Promise.all(compradores)).reduce((n, { stdout }) => n + JSON.parse(stdout).vendidos, 0);
+    assert.equal(statusDosIngressos(id).length, vendidos);
+    semIngressoVivo(id);
   });
 });
