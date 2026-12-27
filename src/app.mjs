@@ -1,6 +1,7 @@
 import { exigirOrganizador, tokenDaRequisicao } from './acesso.mjs';
 import { contaDaSessao } from './contas.mjs';
 import { criarServidor, encontrarRota, json, naoEncontrada, origemPermitida, pagina, rota } from './http.mjs';
+import { rotasDeCancelamento } from './rotas/cancelamento.mjs';
 import { rotasDeCompra } from './rotas/compra.mjs';
 import { rotasDeContas } from './rotas/contas.mjs';
 import { rotasDeGestao } from './rotas/gestao.mjs';
@@ -12,6 +13,7 @@ const rotas = [
   ...rotasDaVitrine,
   ...rotasDeCompra,
   ...rotasDeGestao,
+  ...rotasDeCancelamento,
 ];
 
 export function criarApp({ db, config, gateway }) {
