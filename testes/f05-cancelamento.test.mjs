@@ -193,8 +193,9 @@ test('F05 cancelamento', async (t) => {
 
   await t.test('X-F03-F05: compras de outros processos durante o cancelamento', async () => {
     const id = await criarEvento(a, { nome: 'Processos', lotacao: '100000' });
+    const instante = String(Date.now() + 600);
     const compradores = Array.from({ length: 3 }, () =>
-      executar(process.execPath, ['testes/comprador.mjs', produto.banco, id, '0', '300']),
+      executar(process.execPath, ['testes/comprador.mjs', produto.banco, id, instante, '2000']),
     );
     await ate(() => statusDosIngressos(id).length > 0, 'a primeira venda');
     assert.equal((await cancelar(id)).status, 303);
